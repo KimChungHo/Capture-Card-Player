@@ -19,8 +19,17 @@ internal static class Program
             return;
         }
 
-        using var screenSaverBlocker = ScreenSaverBlocker.Start();
-        Application.Run(new PreviewForm(ParseDeviceSelector(args)));
+        using var screenSaverBlocker = new ScreenSaverBlocker();
+        using var previewForm = new PreviewForm(ParseDeviceSelector(args));
+
+        void UpdateScreenSaverBlocker(object? sender, EventArgs e)
+        {
+            screenSaverBlocker.SetActive(previewForm.Visible && previewForm.WindowState != FormWindowState.Minimized);
+        }
+
+        previewForm.VisibleChanged += UpdateScreenSaverBlocker;
+        previewForm.Resize += UpdateScreenSaverBlocker;
+        Application.Run(previewForm);
     }
 
     private static string? ParseDeviceSelector(string[] args) =>
@@ -107,36 +116,27 @@ internal sealed class ScreenSaverBlocker : IDisposable
 
     private bool active;
 
-    private ScreenSaverBlocker()
+    public void SetActive(bool shouldBlock)
     {
-    }
-
-    public static ScreenSaverBlocker Start()
-    {
-        var blocker = new ScreenSaverBlocker();
-        blocker.active = SetThreadExecutionState(PreventScreenSaver) != 0;
-
-        if (!blocker.active)
-        {
-            DiagnosticLog.Write($"Failed to disable screen saver: {Marshal.GetLastWin32Error()}");
-        }
-
-        return blocker;
-    }
-
-    public void Dispose()
-    {
-        if (!active)
+        if (active == shouldBlock)
         {
             return;
         }
 
-        if (SetThreadExecutionState(ExecutionState.Continuous) == 0)
+        ExecutionState state = shouldBlock ? PreventScreenSaver : ExecutionState.Continuous;
+        if (SetThreadExecutionState(state) == 0)
         {
-            DiagnosticLog.Write($"Failed to restore screen saver state: {Marshal.GetLastWin32Error()}");
+            string action = shouldBlock ? "disable" : "restore";
+            DiagnosticLog.Write($"Failed to {action} screen saver state: {Marshal.GetLastWin32Error()}");
+            return;
         }
 
-        active = false;
+        active = shouldBlock;
+    }
+
+    public void Dispose()
+    {
+        SetActive(false);
     }
 
     [DllImport("kernel32.dll", SetLastError = true)]
@@ -152,6 +152,8 @@ internal sealed class ScreenSaverBlocker : IDisposable
 
 internal sealed class PreviewForm : Form
 {
+    private const int WmSysCommand = 0x0112;
+    private const int ScScreenSave = 0xF140;
     private const int CursorHideDelayMilliseconds = 3000;
     private const int CursorPollIntervalMilliseconds = 250;
 
@@ -233,6 +235,17 @@ internal sealed class PreviewForm : Form
         }
 
         return base.ProcessCmdKey(ref msg, keyData);
+    }
+
+    protected override void WndProc(ref Message m)
+    {
+        if (m.Msg == WmSysCommand && (m.WParam.ToInt64() & 0xFFF0) == ScScreenSave &&
+            Visible && WindowState != FormWindowState.Minimized)
+        {
+            return;
+        }
+
+        base.WndProc(ref m);
     }
 
     protected override void OnShown(EventArgs e)
