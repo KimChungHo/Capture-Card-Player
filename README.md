@@ -8,7 +8,7 @@
 
 마우스 휠로 사운드 볼륨을 조절하세요.
 
-이 프로그램을 사용하는 동안에는 화면보호기가 작동하지 않습니다.
+프로그램 창이 표시되는 동안 화면보호기 작동을 차단하며, 창을 최소화하면 Windows의 화면보호기 설정에 따라 작동할 수 있습니다.
 
 ---
 
@@ -20,7 +20,7 @@ Double-click to select the source format.
 
 Use the mouse wheel to adjust the sound volume.
 
-The screensaver does not operate while using this program.
+The program inhibits the screensaver while its window is displayed and allows it to operate according to Windows settings when minimized.
 
 
 ## Contributors
